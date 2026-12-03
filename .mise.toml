@@ -1,9 +1,14 @@
+# manually_include = [
+#   https://github.com/knaka/src/blob/main/js/.mise/conf.d/node.toml
+# ]
+
 [settings]
 experimental = true
+idiomatic_version_file_enable_tools = ['node']
 
 [env]
 _.path = [
-  "./node_modules/.bin",
+  "{{config_root}}/node_modules/.bin",
 ]
 
 [deps.npm]
