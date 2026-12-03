@@ -2,11 +2,11 @@
 experimental = true
 
 [vars]
-shared_version = "v0.9.4"
+knaka_src_ver = "v0.9.4"
 
 [task_config]
 includes = [
-  "zip::https://github.com/knaka/src/releases/download/{{ vars.shared_version }}/mise-tasks-skills.zip",
+  "zip::https://github.com/knaka/src/releases/download/{{ vars.knaka_src_ver }}/mise-tasks-skills.zip",
 ]
 
 [tools]
@@ -18,6 +18,9 @@ auto = true
 
 [env]
 _.path = ["./node_modules/.bin"]
+
+[tasks."bootstrap:generate"]
+file = "https://raw.githubusercontent.com/knaka/src/v0.9.3/.mise/tasks/bootstrap/generate.sh"
 
 [tasks."funcs:bind"]
 file = "https://raw.githubusercontent.com/knaka/src/v0.9.3/.mise/tasks/funcs/bind.sh"
