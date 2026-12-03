@@ -1,12 +1,9 @@
 [settings]
 experimental = true
 
-[vars]
-knaka_src_ver = "v0.9.4"
-
 [task_config]
 includes = [
-  "zip::https://github.com/knaka/src/releases/download/{{ vars.knaka_src_ver }}/mise-tasks-skills.zip",
+  "zip::https://github.com/knaka/src/releases/download/v0.9.4/mise-tasks-skills.zip",
 ]
 
 [tools]
