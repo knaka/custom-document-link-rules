@@ -4,7 +4,6 @@
       "name": "lib-sh",
       "repo": "git@github.com:knaka/src.git",
       "paths": [
-        ".shellcheckrc",
         ".claude/skills/mise",
         ".claude/skills/shell-script-grammar",
         ".lib/build.sh",
@@ -12,13 +11,12 @@
         ".lib/ip.sh",
         ".lib/utils.sh",
         ".lib/worker.sh",
-        "mise.cmd",
-        "mise"
+        ".shellcheckrc"
       ],
       "dest": ".",
       "branch": "main",
-      "commit": "1ffd242fcdd841502cd4cd62b1ca174c7f21ec4e",
-      "fetched_at": "2026-12-03T22:56:35+09:00"
+      "commit": "1f3f7fbeee0d99dd427253a95c6227c18d080d41",
+      "fetched_at": "2026-12-04T00:06:22+09:00"
     }
   ]
 }
