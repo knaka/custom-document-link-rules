@@ -8,6 +8,7 @@ const configSection = 'custom-document-link-rules';
 interface RuleConfig {
   pattern: string;
   filePath?: string;
+  url?: string;
   isAbsolutePath?: boolean;
   lineNum?: string;
   charPos?: string;
@@ -25,7 +26,9 @@ type RulesConfig = Array<string | RuleConfig>;
 // Custom link rule
 interface Rule {
   pattern: string;
-  filePath: string;
+  // Exactly one of `filePath` and `url` is set.
+  filePath?: string;
+  url?: string;
   isAbsolutePath: boolean;
   lineNum?: string;
   charPos?: string;
@@ -129,15 +132,18 @@ function toRule(item: string | RuleConfig): Rule {
       languageIds: null,
     };
   }
-  const filePath = item.filePath ?? '$1';
+  // `url` takes precedence over `filePath`, which then defaults to `$1`.
+  const url = item.url;
+  const filePath = url === undefined ? (item.filePath ?? '$1') : undefined;
   let linkRange = item.linkRange;
-  if (!linkRange && !item.lineNum) {
-    const groupNum = getCaptureGroupNum(filePath);
+  if (!linkRange && (url !== undefined || !item.lineNum)) {
+    const groupNum = getCaptureGroupNum(url ?? filePath ?? '');
     if (groupNum !== undefined) {linkRange = `$${groupNum}`;}
   }
   return {
     pattern: item.pattern,
     filePath,
+    url,
     isAbsolutePath: item.isAbsolutePath ?? false,
     lineNum: item.lineNum,
     charPos: item.charPos,
@@ -154,9 +160,11 @@ function toRules(config: vscode.WorkspaceConfiguration): Rule[] {
   return config.get<RulesConfig>('rules', []).map(toRule);
 }
 
-// Found link
+// Found link. Its target is either the file `linkPath`, resolved lazily, or the
+// web page `url`.
 interface MatchedLink {
-  linkPath: string;
+  linkPath?: string;
+  url?: vscode.Uri;
   lineNum?: number;
   charPos?: number;
   searchText?: string;
@@ -164,19 +172,43 @@ interface MatchedLink {
   fullRange: vscode.Range;
 }
 
+// Schemes a `url` rule may link to. Others, such as `command:` or `file:`, are
+// refused, so that a template cannot make a link do more than open a web page.
+const allowedUrlSchemes = ['http', 'https'];
+
+// Parse `text` as a URL with an allowed scheme, or return undefined.
+function parseUrl(text: string): vscode.Uri | undefined {
+  let uri: vscode.Uri;
+  try {
+    uri = vscode.Uri.parse(text, true);
+  } catch {
+    log('Not a URL:', text);
+    return undefined;
+  }
+  if (!allowedUrlSchemes.includes(uri.scheme)) {
+    log('URL scheme not allowed:', text);
+    return undefined;
+  }
+  return uri;
+}
+
 class CustomDocumentLink extends vscode.DocumentLink {
-  linkPath: string;
+  linkPath?: string;
   searchText?: string;
   lineNum?: number;
   charPos?: number;
   constructor(match: MatchedLink) {
-    super(match.linkRange);
+    super(match.linkRange, match.url);
     this.linkPath = match.linkPath;
     this.searchText = match.searchText;
     this.lineNum = match.lineNum;
     this.charPos = match.charPos;
     // VS Code appends the modifier hint, e.g. " (cmd + click)".
-    let tooltip = vscode.workspace.asRelativePath(match.linkPath);
+    if (match.url) {
+      this.tooltip = match.url.toString(true);
+      return;
+    }
+    let tooltip = vscode.workspace.asRelativePath(match.linkPath ?? '');
     if (match.searchText) {
       tooltip += ` "${match.searchText}"`;
     } else if (match.lineNum) {
@@ -264,15 +296,24 @@ function findCustomDocumentLinks(document: vscode.TextDocument): CustomDocumentL
         const text = substituteCaptures(template, match);
         return rule.disableInterpolation ? text : interpolate(text, variables);
       };
-      let filePath = expand(rule.filePath);
-      if (!filePath) { continue; }
-      if (filePath === '/') {filePath = '/__root__';}
-      let linkPath = filePath;
-      if (!rule.isAbsolutePath) {
-        const base = filePath.startsWith('/') ? filerootFolder : docFolder;
-        linkPath = path.join(base, filePath.startsWith('/') ? filePath.substring(1) : filePath);
+      let linkPath: string | undefined;
+      let url: vscode.Uri | undefined;
+      if (rule.url !== undefined) {
+        const text = expand(rule.url);
+        if (!text) { continue; }
+        url = parseUrl(text);
+        if (!url) { continue; }
+      } else {
+        let filePath = expand(rule.filePath);
+        if (!filePath) { continue; }
+        if (filePath === '/') {filePath = '/__root__';}
+        linkPath = filePath;
+        if (!rule.isAbsolutePath) {
+          const base = filePath.startsWith('/') ? filerootFolder : docFolder;
+          linkPath = path.join(base, filePath.startsWith('/') ? filePath.substring(1) : filePath);
+        }
+        if (!rule.allowCurrentFile && linkPath === ownFilePath) {continue;}
       }
-      if (!rule.allowCurrentFile && linkPath === ownFilePath) {continue;}
       let filePos = match.index;
       let filePosEnd = patternRE.lastIndex;
       const fullRange = new vscode.Range(document.positionAt(filePos), document.positionAt(filePosEnd));
@@ -290,6 +331,10 @@ function findCustomDocumentLinks(document: vscode.TextDocument): CustomDocumentL
         }
       }
       const linkRange = new vscode.Range(document.positionAt(filePos), document.positionAt(filePosEnd));
+      if (url) {
+        links.push({ url, linkRange, fullRange });
+        continue;
+      }
       const getNumber = (template: string | undefined): number | undefined => {
         const text = expand(template);
         return text ? Number(text) : undefined;
@@ -322,6 +367,10 @@ function findOpenTextDocument(uri: vscode.Uri): vscode.TextDocument | undefined 
 }
 
 async function resolveCustomDocumentLink(link: CustomDocumentLink): Promise<vscode.DocumentLink> {
+  // A link to a web page already has its target.
+  if (link.target || link.linkPath === undefined) {
+    return link;
+  }
   let uri = vscode.Uri.file(link.linkPath);
   let lineNum = link.lineNum;
   let charPos = link.charPos;

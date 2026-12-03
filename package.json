@@ -36,7 +36,7 @@
           "type": "array",
           "default": [],
           "scope": "resource",
-          "description": "Rules that turn matched text into Document Links (regexes)",
+          "description": "Rules that turn matched text into Document Links to files or web pages (regexes)",
           "items": {
             "type": [
               "string",
@@ -53,6 +53,10 @@
                 "description": "Construct the linked file path, use any capture group from 'pattern' regex. Use \"/\" as first character to signal that file path is relative to a fileroot path. Interpolated as a JavaScript template literal (e.g. '${match[1]}', '${workspaceFolder}') after capture groups ($1, ...) are substituted. Not interpolated in untrusted workspaces.",
                 "default": "$1"
               },
+              "url": {
+                "type": "string",
+                "description": "Link to this web page instead of a file, use any capture group from 'pattern' regex. Must be an http or https URL. When set, 'filePath', 'isAbsolutePath', 'allowCurrentFile', 'lineNum', 'charPos' and 'searchText' are ignored. No default. Interpolated as a JavaScript template literal (e.g. '${match[1].toLowerCase()}') after capture groups ($1, ...) are substituted. Not interpolated in untrusted workspaces."
+              },
               "lineNum": {
                 "type": "string",
                 "description": "To which line number do you want to jump, use any capture group from 'pattern' regex and/or '${...}' expressions using the current match position. No default. Interpolated as a JavaScript template literal (e.g. '${match[1]}', '${workspaceFolder}') after capture groups ($1, ...) are substituted. Not interpolated in untrusted workspaces."
@@ -67,7 +71,7 @@
               },
               "linkRange": {
                 "type": "string",
-                "description": "Which part of the match becomes the clickable range of the Document Link, as $n ($0 for the whole match). Default: if no 'lineNum' specified uses capture group from 'filePath'."
+                "description": "Which part of the match becomes the clickable range of the Document Link, as $n ($0 for the whole match). Default: the capture group used in 'url', or in 'filePath' if no 'lineNum' specified."
               },
               "isAbsolutePath": {
                 "type": "boolean",
@@ -83,7 +87,7 @@
               },
               "disableInterpolation": {
                 "type": "boolean",
-                "description": "Only substitute capture groups ($1, ...) in 'filePath', 'lineNum', 'charPos', and 'searchText'; do not interpolate them as JavaScript template literals. default: false"
+                "description": "Only substitute capture groups ($1, ...) in 'filePath', 'url', 'lineNum', 'charPos', and 'searchText'; do not interpolate them as JavaScript template literals. default: false"
               },
               "languageIds": {
                 "type": [
