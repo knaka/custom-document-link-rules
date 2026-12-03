@@ -11,12 +11,14 @@
         ".lib/ip.sh",
         ".lib/utils.sh",
         ".lib/worker.sh",
+        "task",
+        "task.cmd",
         ".shellcheckrc"
       ],
       "dest": ".",
       "branch": "main",
       "commit": "1f3f7fbeee0d99dd427253a95c6227c18d080d41",
-      "fetched_at": "2026-12-04T00:28:36+09:00"
+      "fetched_at": "2026-12-04T08:36:15+09:00"
     }
   ]
 }
