@@ -24,7 +24,7 @@ An **array** of rules. A rule is either a plain string — a shorthand for `{ "p
 |---|---|---|---|
 | `pattern` | string (regex, required) | — | Matched against the document text. Must have at least one capture group. |
 | `filePath` | [template](#templates) | `"$1"` | The link target. Start it with `/` to make it relative to a [`fileroot`](#custom-document-link-rulesfileroot) folder instead of the current file's folder. |
-| `url` | [template](#templates) | — | Link to this web page instead of a file. Must expand to an `http` or `https` URL; other matches are skipped. When set, `filePath`, `isAbsolutePath`, `allowCurrentFile`, `lineNum`, `charPos`, and `searchText` are ignored. See [Link to a web page](#link-to-a-web-page-rfc-5147). |
+| `url` | [template](#templates) | — | Link to this web page instead of a file. Must expand to an `http` or `https` URL; other matches are skipped. When set, `filePath`, `isAbsolutePath`, `allowCurrentFile`, `lineNum`, `charPos`, and `searchText` are ignored. See [Link to a web page](#link-to-a-web-page-rfc-3339). |
 | `isAbsolutePath` | boolean | `false` | Treat the resolved `filePath` as an absolute path as-is, instead of joining it to the current file's folder or a fileroot folder. |
 | `lineNum` | [template](#templates) | — | Line number to jump to. |
 | `charPos` | [template](#templates) | — | Character position to jump to. Only used when `lineNum` is set. |
@@ -138,7 +138,7 @@ Useful when the target line moves around; the link still resolves as long as the
 
 This repurposes a Markdown link's title as the text to search for after navigating to `$1`.
 
-### Link to a web page: `RFC 5147`
+### Link to a web page: `RFC 3339`
 
 ```jsonc
 "custom-document-link-rules.rules": [
