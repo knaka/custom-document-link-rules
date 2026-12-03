@@ -1,3 +1,9 @@
+## 0.0.9 - 2026-12-03
+
+### Added
+
+- Add url rules that link matched text to web pages
+
 ## 0.0.8 - 2026-11-24
 
 ### Added
