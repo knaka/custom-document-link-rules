@@ -2,13 +2,15 @@
 set -- _88bd54d "$@"; eval "shift; \${$1-false} || ! $1=true" && return # shpp:source_guard
 
 pushd "${BASH_SOURCE[0]%[/\\]*}" &>/dev/null || pushd . >/dev/null
-. ../.lib/utils.sh
+. ./.lib/utils.sh
 popd >/dev/null || exit
 
+# Compile the TypeScript sources of the extension.
 task_build() {
   npm run compile  
 }
 
+# Package the extension into a VSIX and install it into the local VS Code, replacing any installed copy.
 task_install() {
   mkdir -p "$PROJECT_DIR"/.build
   vsce package --out="$PROJECT_DIR"/.build/temp.vsix
@@ -17,19 +19,23 @@ task_install() {
   code --install-extension "$PROJECT_DIR"/.build/temp.vsix
 }
 
+# Scaffold a VS Code extension project in the current directory with the Yeoman generator.
 task_init() {
   # Your First Extension | Visual Studio Code Extension API https://code.visualstudio.com/api/get-started/your-first-extension
   npx --package=yo --package=generator-code -- yo code .
 }
 
+# Log in to the Visual Studio Marketplace.
 task_login() {
   vsce login ayutaya
 }
 
+# List the Marketplace publishers that vsce is logged in as.
 task_whoami() {
   vsce ls-publishers
 }
 
+# Publish the extension to the Visual Studio Marketplace.
 task_publish() {
   vsce publish
 }

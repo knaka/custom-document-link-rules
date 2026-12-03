@@ -53,7 +53,12 @@ is_bsd() {
 }
 
 is_mise() {
-  test "${MISE_CONFIG_ROOT+set}"
+  # Executed under Mise, even if not in an activated shell environment
+  test "${__MISE_DIFF-}" && return 0
+  # Running in a Mise task
+  test "${MISE_CONFIG_ROOT-}" && return 0
+  # Otherwise
+  return 1
 }
 
 is_linux() {
@@ -61,8 +66,8 @@ is_linux() {
   test -d /proc -a -d /sys/kernel
   # Strict check
   # test -r /proc/sys/kernel/ostype \
-  #   && read -r RESULT </proc/sys/kernel/ostype \
-  #   && test "$RESULT" = Linux
+  #   && read -r REPLY </proc/sys/kernel/ostype \
+  #   && test "$REPLY" = Linux
 }
 
 is_debian() {
@@ -217,6 +222,15 @@ run_once() {
   esac
   usv_called_6b2a1df="$usv_called_6b2a1df$PWD|$*$CH_US"
   "$@"
+}
+
+# File descriptor numbers used in the library, allocated in descending order from 9 so that they do not overlap with each other or with those in user scripts, which are expected to use ascending numbers from 3. Keep them at 9 or lower, since POSIX requires shells to support only 0 to 9, and multi-digit numbers do not work on Dash. A number on the left of a redirection operator cannot be a parameter expansion, so such a redirection needs `eval`.
+readonly FD_FLOCK=9
+readonly FD_MEMOIZE_STDOUT=8
+readonly FD_WATCH_EVENTS=7
+
+arg0_basename() {
+  echo "${0##*[/\\]}"
 }
 
 #endregion
@@ -430,11 +444,11 @@ print_call_stack() {
     # shellcheck disable=SC2059
     echo "$@" >&2
   fi
-  # shellcheck disable=SC3018
-  # shellcheck disable=SC3044
   if is_bash_bin
   then
-    local i=0 frame
+    local frame
+    local i=0
+    # shellcheck disable=SC3044
     while frame="$(caller $i)"
     do
       # shellcheck disable=SC2086
@@ -443,7 +457,8 @@ print_call_stack() {
       local sub="$2"
       local file="$3"
       printf "  at %s (%s:%s)\n" "$sub" "$(realpath -q "$file" || echo "$file")" "$line" >&2
-      i=$((i + 1))
+      # shellcheck disable=SC3006,SC3018
+      ((++i))
     done
   else
     echo "  at $0" >&2
@@ -457,12 +472,6 @@ has_external_command() {
   # command which "$1" >/dev/null # `command` does not ignore builtins
   # env which "$1" >/dev/null
   which "$1" >/dev/null
-}
-
-: "${RESULT-}"
-
-set_() {
-  RESULT="$1"
 }
 
 # Assign stdin input stream to variable, preserving whether the input ends with
@@ -487,20 +496,35 @@ assign_stdin() {
   done
 }
 
-printf_() {
+# Assign the output of printf to the variable whose name is given, as `printf -v` of Bash does. Other shells write the output to a temporary file and read it back, rather than using a command substitution, which would strip the trailing newlines. The local variable has a hash-suffixed name, so that it does not shadow the variable whose name is given.
+# Usage: printf_v var_name format [args...]
+printf_v() {
+  local var_name_126cf04="$1"
+  shift
   if is_bash_bin
   then
     # shellcheck disable=SC2059
     # shellcheck disable=SC3045
-    printf -v RESULT "$@"
+    printf -v "$var_name_126cf04" "$@"
   else
     local file_path
     file_path="$(mktemp)"
     # shellcheck disable=SC2059
     printf "$@" >"$file_path"
-    RESULT=
-    assign_stdin RESULT <"$file_path"
+    eval "$var_name_126cf04="
+    assign_stdin "$var_name_126cf04" <"$file_path"
     rm -f "$file_path"
+  fi
+}
+
+# Assign the value to the variable whose name is given, or print it if the name is empty.
+# Usage: print_to var_name value
+print_to() {
+  if test -n "$1"
+  then
+    eval "$1=\$2"
+  else
+    printf '%s\n' "$2"
   fi
 }
 
@@ -518,6 +542,87 @@ is_root_dir() {
   local parent_dir
   parent_dir="$(dirname "$dir")"
   test "$dir" = "$parent_dir"
+}
+
+# `grep -q` that reads all the input. `grep -q` exits on the first match, which makes the preceding command in a pipeline fail with SIGPIPE, and the pipeline fail under `pipefail`.
+grep_quiet() {
+  grep "$@" >/dev/null
+}
+
+# Prepend a directory to $PATH unless it is already included.
+prepend_path() {
+  while test $# -gt 0
+  do
+    case ":$PATH:" in
+      (*:"$1":*)
+        ;;
+      (*)
+        PATH="$1:$PATH"
+        ;;
+    esac
+    shift
+  done
+}
+
+# The file descriptor of the lock held by this shell, or empty if none.
+flock_fd_dcfe4c8=
+
+# Release the lock taken by `try_flock` or `wait_flock`.
+release_flock() {
+  if test -z "$flock_fd_dcfe4c8"
+  then
+    echo "No lock is held." >&2
+    return 1
+  fi
+  eval "exec $flock_fd_dcfe4c8<&-"
+  flock_fd_dcfe4c8=
+}
+
+# Take an exclusive lock on the file $1, releasing the one this shell already holds. $2 is `LOCK_NB` not to block, or empty to block.
+flock_d17fb3c() {
+  local nb="$2"
+  test -n "$flock_fd_dcfe4c8" && release_flock
+  local lock_fd
+  if is_bash_bin 4
+  then
+    eval 'exec {lock_fd}<"$1"'
+  else
+    lock_fd="$FD_FLOCK"
+    eval "exec $lock_fd<\"\$1\""
+  fi
+  flock_fd_dcfe4c8="$lock_fd"
+  local rc=0
+  if has_external_command flock
+  then
+    flock ${nb:+-n} "$lock_fd"
+  elif has_external_command perl
+  then
+    perl -mFcntl=:flock -e "open(LOCK,'<&=$lock_fd');exit(!flock(LOCK,LOCK_EX${nb:+|$nb}))"
+  elif has_external_command python3
+  then
+    python3 -c "from fcntl import *;flock($lock_fd,LOCK_EX${nb:+|$nb})" 2>/dev/null
+  elif has_external_command ruby
+  then
+    ruby -e "exit(File.open($lock_fd).flock(File::LOCK_EX${nb:+|File::$nb}))"
+  elif has_external_command php
+  then
+    php -r "exit(flock(fopen('php://fd/$lock_fd','r'),LOCK_EX${nb:+|$nb})?0:1);"
+  else
+    echo "No command available to take a file lock." >&2
+    exit 1
+  fi || rc=$?
+  test "$rc" -ne 0 && release_flock
+  return "$rc"
+}
+
+# Try to take an exclusive lock on a file without blocking. Fails if another process holds the lock. A shell holds one lock at a time. The lock is held until `release_flock` is called, or until this shell exits, and also while a child process that inherited the file descriptor is running.
+try_flock() {
+  flock_d17fb3c "$1" LOCK_NB
+}
+
+# Take an exclusive lock on a file, blocking until it becomes available. See `try_flock` for how long the lock is held.
+wait_flock() {
+  flock_d17fb3c "$1" ""
 }
 
 if is_macos
@@ -556,10 +661,10 @@ field() {
 extglob() {
   if is_macos # Zsh
   then
-    zsh -c 'setopt extendedglob nullglob; printf "%s\n" $~*' "" "$@"
+    zsh -c 'setopt extendedglob nullglob dotglob; printf "%s\n" $~*' "" "$@"
   elif is_msys2 || is_linux # Bash >= 4
   then
-    bash -O extglob -O globstar -c 'shopt -s nullglob; IFS=; printf "%s\n" $*' "" "$@"
+    bash -O extglob -O globstar -c 'shopt -s nullglob dotglob; IFS=; printf "%s\n" $*' "" "$@"
   else
     echo "No shell interpreter available that can expand extended glob patterns." >&2
     return 1
@@ -568,25 +673,47 @@ extglob() {
 
 # Return success if the given FD number is currently open (any mode).
 is_fd_open() {
-  { : >&"$1"; } 2>/dev/null
+  # `command` keeps a redirection error on the special builtin `:` from terminating the shell in POSIX-conforming shells.
+  { command : >&"$1"; } 2>/dev/null
 }
 
-# Number of ancestor calls on the Bash function call stack that have
-# explicitly opted in to being skipped over by `tail_exec` (see below), by
-# invoking their own callee with `TAIL_DEPTH=$((TAIL_DEPTH+1))` prefixed to
-# the call. Compared against `${#FUNCNAME[@]}` to detect whether every
-# frame between the top-level entry point and `tail_exec` has opted in.
+# Number of frames on the Bash function call stack, excluding the top-level
+# `main`, that have been declared to be in tail position. A call is declared so
+# either by `tail_call` (see below), which adds 2 for its own frame and its
+# callee's, or by prefixing `TAIL_DEPTH=$((TAIL_DEPTH+1))` to a direct call.
+# This also applies to the call of the entry function from the top level.
+# `tail_exec` compares this number with `${#FUNCNAME[@]}` to detect whether every
+# frame between the top level and `tail_exec` is in tail position.
 : "${TAIL_DEPTH:=0}"
 
-# Exec only if every caller on the function call stack has declared that this is a "tail" call. Otherwise simply call it.
+# Exec only if every caller on the function call stack has declared that this is
+# a "tail" call. Otherwise simply call it.
 tail_exec() {
   # `+2` accounts for excluding the top-level frame (`main`) and this function itself.
-  if "${FORCE_EXEC-false}" || { test "${BASH_VERSION+set}" && eval 'test ${#FUNCNAME[@]} -eq $((TAIL_DEPTH+2))'; }
+  if "${FORCE_EXEC-false}" || { test "${BASH_VERSION+set}" && eval 'test ${#FUNCNAME[@]} -eq $((TAIL_DEPTH + 2))'; }
   then
     set -- exec "$@"
     run_exit_handlers
   fi
   "$@"
+}
+
+# Call the given command in tail position, so that a `tail_exec` at the end of
+# that command replaces the current process via exec(2) instead of forking.
+# TAIL_DEPTH is increased by 2: one for this function's own call frame and one
+# for the call frame of the target command. The target must be a shell function,
+# since other commands do not push a frame and would also receive TAIL_DEPTH as
+# an environment variable. Otherwise, a warning is printed and the command is
+# simply called.
+tail_call() {
+  # shellcheck disable=SC3044
+  if is_bash_bin && ! declare -F "$1" >/dev/null
+  then
+    echo "tail_call: Not a shell function: $1" >&2
+    "$@"
+    return
+  fi
+  TAIL_DEPTH=$((TAIL_DEPTH + 2)) "$@"
 }
 
 #endregion

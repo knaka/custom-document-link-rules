@@ -5,7 +5,7 @@ set -- _83da9bf "$@"; eval "shift; \${$1-false} || ! $1=true" && return || :
 # — Home | mise-en-place https://mise.jdx.dev/
 
 # Mise - Home | mise-en-place https://mise.jdx.dev/
-mise_ver_e8ccfbb=2026.9.11
+mise_ver_e8ccfbb=2026.11.16
 
 should_exec_9bf84a8=false
 
@@ -53,7 +53,8 @@ mise() {
   command "$cmd_path" "$@"
 }
 
-if eval 'test "$0" = "${BASH_SOURCE-}"' || case "${0##*[/\\]}." in (mise.*) ;; (*) false;; esac # shpp:main_guard
+# Do not mark this with "# shpp:main_guard". This script is embedded in another script, and the embedded copy must not be rewritten.
+if eval 'test "$0" = "${BASH_SOURCE-}"' || case "${0##*[/\\]}." in (mise.*) ;; (*) false;; esac
 then
   set -o nounset -o errexit
   should_exec_9bf84a8=true

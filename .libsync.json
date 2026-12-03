@@ -12,14 +12,13 @@
         ".lib/ip.sh",
         ".lib/utils.sh",
         ".lib/worker.sh",
-        ".mise/tasks/tasks/expand.sh",
         "mise.cmd",
         "mise"
       ],
       "dest": ".",
       "branch": "main",
-      "commit": "ef4654642911af561745f7fd658c72819e578c86",
-      "fetched_at": "2026-09-20T10:12:29+0900"
+      "commit": "1ffd242fcdd841502cd4cd62b1ca174c7f21ec4e",
+      "fetched_at": "2026-12-03T22:56:35+09:00"
     }
   ]
 }
