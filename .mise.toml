@@ -30,4 +30,5 @@ file = "https://raw.githubusercontent.com/knaka/src/v0.9.3/.mise/tasks/funcs/bin
 [task_config]
 includes = [
   "zip::https://github.com/knaka/src/releases/download/v0.9.5/mise-tasks-skills-bash.zip",
+  "zip::https://github.com/knaka/src/releases/download/v0.9.6/mise-tasks-shpp-bash.zip",
 ]
