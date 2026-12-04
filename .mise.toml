@@ -25,7 +25,7 @@ jq = "1.8.2"
 file = "https://raw.githubusercontent.com/knaka/src/v0.9.3/.mise/tasks/bootstrap/generate.sh"
 
 [tasks."funcs:bind"]
-file = "https://raw.githubusercontent.com/knaka/src/v0.9.3/.mise/tasks/funcs/bind.sh"
+file = "https://raw.githubusercontent.com/knaka/src/v0.9.8/.mise/tasks/funcs/bind.sh"
 
 [task_config]
 includes = [
