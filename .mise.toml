@@ -1,6 +1,7 @@
-# manually_include = [
-#   https://github.com/knaka/src/blob/main/js/.mise/conf.d/node.toml
-# ]
+include = [
+  # Merged by hand below, since `[settings]` and `[deps.*]` cannot be included through `include`, as of Mise 2026.12.1.
+  # "git::https://github.com/knaka/src.git//js/.mise/conf.d/node.toml?ref=v0.9.5",
+]
 
 [settings]
 experimental = true
@@ -8,7 +9,7 @@ idiomatic_version_file_enable_tools = ['node']
 
 [env]
 _.path = [
-  "{{config_root}}/node_modules/.bin",
+  "{{ config_root }}/node_modules/.bin",
 ]
 
 [deps.npm]
@@ -26,5 +27,5 @@ file = "https://raw.githubusercontent.com/knaka/src/v0.9.3/.mise/tasks/funcs/bin
 
 [task_config]
 includes = [
-  "zip::https://github.com/knaka/src/releases/download/v0.9.4/mise-tasks-skills.zip",
+  "zip::https://github.com/knaka/src/releases/download/v0.9.5/mise-tasks-skills-bash.zip",
 ]
